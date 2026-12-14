@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>archiva.hn · Cada página de cada PDF, encontrada</title>
+<meta name="description" content="Gestión documental con OCR multipágina: PDFs de hasta 50 páginas guardados como un solo documento, con texto indexado por página y búsqueda con fragmento.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="archiva.hn · Cada página de cada PDF, encontrada">
+<meta property="og:description" content="OCR por página, búsqueda con número de página y fragmento, reintentos parciales y cero duplicados.">
+<meta property="og:image" content="assets/og/og-archiva.png">
+<meta property="og:locale" content="es_HN">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+<link rel="icon" href="assets/favicon/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/styles.css">
+<style>
+  /* ---------- HERO (una sola pantalla) ---------- */
+  .hero { position: relative; height: calc(100svh - var(--nav-h)); min-height: 620px; max-height: 1000px; display: flex; align-items: center; overflow: hidden; }
+  .hero-video { position: absolute; inset: 0; z-index: 0; }
+  .hero-video video { width: 100%; height: 100%; object-fit: cover; filter: saturate(.85) sepia(.15); }
+  .hero-video::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg, rgba(246,241,231,.97) 0%, rgba(246,241,231,.92) 42%, rgba(246,241,231,.62) 70%, rgba(246,241,231,.45) 100%), var(--tx-paper); }
+  .hero .wrap { position: relative; z-index: 2; display: grid; grid-template-columns: 1.08fr .92fr; gap: 40px; align-items: center; height: 100%; padding-block: clamp(18px, 3vh, 40px); }
+  .hero h1 { font-size: clamp(2.3rem, min(4.3vw, 6.9vh), 4.6rem); margin-bottom: .32em; }
+  .hero .lead { font-size: clamp(1.08rem, min(1.4vw, 2.3vh), 1.4rem); margin-bottom: clamp(18px, 3.2vh, 34px); }
+  .hero-ctas { display: flex; gap: 16px; flex-wrap: wrap; }
+  .hero-trust { display: flex; gap: 22px; margin-top: clamp(20px, 4vh, 44px); flex-wrap: wrap; }
+  .hero-trust div { display: flex; align-items: center; gap: 12px; font-weight: 700; color: var(--ink-2); font-size: .92rem; line-height: 1.25; }
+  .hero-trust b { display: block; font-family: var(--f-display); font-size: 1.6rem; color: var(--ink); }
+
+  .stage { position: relative; height: min(66vh, 600px); perspective: 1700px; }
+  .stack { position: absolute; left: 50%; top: 50%; width: min(330px, 34vh); aspect-ratio: 1 / 1.36; transform-style: preserve-3d;
+    transform: translate(-50%, -50%) rotateX(16deg) rotateY(-26deg) rotateZ(5deg); animation: stackFloat 9s ease-in-out infinite; }
+  @keyframes stackFloat { 50% { transform: translate(-50%, -53%) rotateX(12deg) rotateY(-18deg) rotateZ(3deg); } }
+  .pg { position: absolute; inset: 0; border-radius: 14px; background: #fffdf8; background-image: var(--tx-paper);
+    box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 30px 60px -30px rgba(60,40,10,.55); border: 1px solid rgba(160,120,60,.16); }
+  .pg:nth-child(1) { transform: translateZ(-120px) translateX(-34px); opacity: .55; }
+  .pg:nth-child(2) { transform: translateZ(-90px) translateX(-25px); opacity: .7; }
+  .pg:nth-child(3) { transform: translateZ(-60px) translateX(-16px); opacity: .85; }
+  .pg:nth-child(4) { transform: translateZ(-30px) translateX(-8px); }
+  .pg.front { transform: translateZ(0); padding: 9% 10%; overflow: hidden; }
+  .pg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10%; }
+  .pg-head span { font-family: var(--f-mono); font-size: .7rem; font-weight: 700; color: var(--ink-3); }
+  .pg-head i { width: 34%; height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--azul), var(--turq)); }
+  .ln { height: 7px; border-radius: 5px; background: rgba(29,42,61,.13); margin-bottom: 7.5%; }
+  .ln.hit { height: auto; background: none; font-family: var(--f-mono); font-size: .78rem; font-weight: 700; color: var(--ink); }
+  .ln.hit mark { box-shadow: 0 0 0 4px rgba(233,166,60,.25); }
+  .beam { position: absolute; left: -4%; right: -4%; height: 46px; top: 4%; animation: scanBeam 5s var(--ease) infinite;
+    background: linear-gradient(180deg, transparent, rgba(31,178,198,.22) 55%, rgba(31,178,198,.0)); border-bottom: 2px solid var(--turq);
+    box-shadow: 0 10px 30px rgba(31,178,198,.45); }
+  .pg-num { position: absolute; bottom: 6%; right: 8%; font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; color: var(--azul-2); }
+
+  .float { position: absolute; z-index: 3; animation: floatY 6s ease-in-out infinite; }
+  .glass { background: rgba(255,255,255,.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.9); box-shadow: var(--sh-2); }
+  .f-progress { top: 2%; left: -8%; width: 330px; padding: 18px 20px; border-radius: 26px 26px 26px 6px; }
+  .f-progress .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-weight: 800; font-size: .98rem; }
+  .f-progress small { display: block; font-weight: 600; color: var(--ink-3); font-size: .82rem; }
+  .f-hit { bottom: 2%; right: -3%; width: 350px; padding: 18px 20px; border-radius: 6px 26px 26px 26px; animation-delay: -3s; }
+  .f-hit .top { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: .95rem; margin-bottom: 8px; }
+  .f-hit .top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .f-hit .pgb { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-family: var(--f-mono); font-size: .78rem; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: #fff; }
+  .f-hit p { margin: 0; font-size: .9rem; color: var(--ink-2); line-height: 1.45; }
+  .orbit-ico { position: absolute; z-index: 3; animation: floatY 7s ease-in-out infinite; }
+  .oi-1 { top: 14%; right: 4%; animation-delay: -1s; } .oi-2 { top: 44%; left: -2%; animation-delay: -4s; } .oi-3 { bottom: 6%; left: 2%; animation-delay: -2s; }
+  .scroll-cue { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 3; width: 30px; height: 48px; border-radius: 999px; border: 2px solid rgba(29,42,61,.3); }
+  .scroll-cue::after { content: ""; position: absolute; left: 50%; top: 9px; width: 5px; height: 10px; margin-left: -2.5px; border-radius: 4px; background: var(--azul); animation: cue 1.8s infinite; }
+  @keyframes cue { 60% { transform: translateY(14px); opacity: 0; } 100% { opacity: 0; } }
+
+  @media (max-width: 1000px) {
+    .hero { height: auto; max-height: none; min-height: calc(100svh - var(--nav-h)); }
+    .hero .wrap { grid-template-columns: 1fr; padding-block: 40px; }
+    .stage { height: 460px; } .f-progress { left: 0; } .f-hit { right: 0; }
+  }
+
+  /* ---------- PIPELINE ---------- */
+  .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px 44px; }
+  .flow-path { position: absolute; inset: -20px 0 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .flow-path path { fill: none; stroke: url(#flowGrad); stroke-width: 4; stroke-dasharray: 10 14; stroke-linecap: round; animation: flowDash 30s linear infinite; }
+  @keyframes flowDash { to { stroke-dashoffset: -1000; } }
+  .step { position: relative; z-index: 1; padding: 34px 32px 34px; }
+  .step:nth-child(odd) { transform: rotate(-1.2deg); } .step:nth-child(even) { transform: rotate(1deg) translateY(30px); }
+  .step .n { position: absolute; top: 18px; right: 26px; font-family: var(--f-display); font-weight: 800; font-size: 4.2rem; line-height: 1; color: rgba(29,42,61,.07); }
+  .step .ico { margin-bottom: 22px; }
+  .step p { color: var(--ink-2); margin: 0; font-size: 1.02rem; }
+  .step .tag { display: inline-block; margin-top: 16px; font-family: var(--f-mono); font-size: .78rem; font-weight: 700; padding: 5px 12px; border-radius: 8px; background: rgba(31,127,192,.1); color: var(--azul-2); }
+  @media (max-width: 960px) { .flow { grid-template-columns: 1fr; gap: 28px; } .step:nth-child(n) { transform: none; } .flow-path { display: none; } }
+
+  /* ---------- BÚSQUEDA ---------- */
+  .search-split { display: grid; grid-template-columns: .95fr 1.05fr; gap: 64px; align-items: center; }
+  .photo-arch { position: relative; height: 620px; border-radius: 300px 300px 40px 40px; overflow: hidden; box-shadow: var(--sh-3); }
+  .photo-arch img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; transition: transform 1.4s var(--ease); }
+  .photo-arch:hover img { transform: scale(1.06); }
+  .photo-arch .badge { position: absolute; left: 24px; bottom: 24px; right: 24px; padding: 18px 22px; border-radius: 22px; display: flex; gap: 14px; align-items: center; font-weight: 700; }
+  .s-demo { padding: 34px; border-radius: 40px 40px 40px 12px; }
+  .s-input { display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 22px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px rgba(31,127,192,.25), var(--sh-1); font-size: 1.15rem; font-weight: 700; }
+  .s-input svg { width: 26px; height: 26px; color: var(--azul); flex-shrink: 0; }
+  .s-input .typed { flex: 1; font-family: var(--f-mono); white-space: nowrap; overflow: hidden; }
+  .s-input .typed::after { content: "|"; animation: pulse 1s infinite; color: var(--turq); }
+  .s-chips { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 26px; }
+  .result { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 20px 22px; border-radius: 24px; background: rgba(255,255,255,.85); border: 1px solid var(--line); margin-bottom: 14px; transition: transform .4s var(--ease), box-shadow .4s; }
+  .result:hover { transform: translateX(8px); box-shadow: var(--sh-2); }
+  .result h4 { font-family: var(--f-ui); font-size: 1.05rem; margin: 0 0 4px; }
+  .result p { margin: 0; font-size: .95rem; color: var(--ink-2); line-height: 1.45; }
+  .pgpill { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: conic-gradient(var(--turq) calc(var(--p) * 1%), rgba(29,42,61,.08) 0); position: relative; font-weight: 800; }
+  .pgpill::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
+  .pgpill span { position: relative; font-family: var(--f-display); font-size: 1.3rem; line-height: 1; text-align: center; }
+  .pgpill small { display: block; font-family: var(--f-ui); font-size: .62rem; color: var(--ink-3); letter-spacing: .08em; }
+  @media (max-width: 960px) { .search-split { grid-template-columns: 1fr; } .photo-arch { height: 380px; } }
+
+  /* ---------- DATOS CLAVE ---------- */
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+  .key { padding: 40px 28px 34px; text-align: center; }
+  .key .ico { margin: 0 auto 22px; }
+  .key { padding: 46px 40px 44px; }
+  .key code { display: block; font-family: var(--f-mono); font-weight: 700; font-size: .82rem; margin: 14px auto 0; padding: 12px 6px 0; max-width: 220px; border-top: 2px dashed rgba(29,42,61,.12); color: var(--ink-3); }
+  .key code b { display: block; font-size: 1.05rem; color: var(--azul-2); margin-top: 2px; }
+  .key code s { color: var(--ink-3); text-decoration-color: var(--terra); }
+  @media (max-width: 1000px) { .keys { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .keys { grid-template-columns: 1fr; } }
+
+  /* ---------- ESTADOS ---------- */
+  .states { display: flex; flex-direction: column; gap: 18px; max-width: 980px; margin: 0 auto; }
+  .state { justify-content: flex-start; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: var(--sh-1); }
+  .state:nth-child(2) { margin-left: 6%; } .state:nth-child(3) { margin-left: 12%; } .state:nth-child(4) { margin-left: 6%; }
+  .state h4 { font-family: var(--f-ui); font-size: 1.22rem; margin: 0; }
+  .state p { margin: 0; color: var(--ink-2); font-size: 1rem; }
+  .state .st { margin-left: auto; }
+  @media (max-width: 800px) { .state:nth-child(n) { margin-left: 0; } .state { flex-wrap: wrap; border-radius: 30px; } }
+
+  /* ---------- CUERO: CIFRAS ---------- */
+  .stats { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+  .stat { text-align: center; padding: 34px 20px; background: rgba(255,248,236,.72); color: var(--ink); box-shadow: 0 18px 40px -22px rgba(60,30,5,.6); }
+  .stat .num { font-family: var(--f-display); font-weight: 800; font-size: clamp(3rem, 4vw, 4.4rem); line-height: 1; }
+  .stat .num em { font-style: normal; font-size: .5em; color: var(--terra-2); }
+  .stat p { margin: 10px 0 0; font-weight: 700; color: var(--ink-2); font-size: 1rem; }
+  @media (max-width: 900px) { .stats { grid-template-columns: 1fr 1fr; } }
+
+  /* ---------- STACK TECNOLÓGICO ---------- */
+  .tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 26px; }
+  .tech .arch { background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.9); box-shadow: var(--sh-1); transition: transform .5s var(--ease), box-shadow .5s; }
+  .tech .arch:hover { transform: translateY(-10px); box-shadow: var(--sh-2); }
+  .tech .ico { margin: 0 auto 18px; }
+  .tech h4 { font-family: var(--f-ui); font-size: 1.15rem; margin: 0 0 4px; }
+  .tech p { margin: 0; font-size: .92rem; color: var(--ink-3); line-height: 1.4; }
+
+  /* ---------- REINTENTO PARCIAL ---------- */
+  .retry-split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+  .mini-map { display: grid; grid-template-columns: repeat(10, 1fr); gap: 9px; padding: 34px; }
+  .mini-map i { aspect-ratio: 3 / 4; border-radius: 7px; background: #dbeee5; box-shadow: inset 0 0 0 1.5px rgba(47,158,110,.35); transition: background .5s, box-shadow .5s, transform .5s var(--ease); }
+  .mini-map i.d { background: #dbe9f5; box-shadow: inset 0 0 0 1.5px rgba(31,127,192,.35); }
+  .mini-map i.f { background: #f7d7d2; box-shadow: inset 0 0 0 2px var(--rojo); animation: pulse 1.6s infinite; }
+  .mini-map i.r { background: #fbe9c6; box-shadow: inset 0 0 0 2px var(--ambar); transform: scale(1.15); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 20px; font-weight: 700; font-size: .92rem; color: var(--ink-2); }
+  .legend span { display: flex; align-items: center; gap: 8px; } .legend i { width: 16px; height: 20px; border-radius: 4px; }
+  @media (max-width: 960px) { .retry-split { grid-template-columns: 1fr; } }
+
+  /* ---------- CTA ---------- */
+  .cta { position: relative; border-radius: 60px 200px 60px 200px; overflow: hidden; min-height: 460px; display: grid; align-items: center; box-shadow: var(--sh-3); }
+  .cta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cta::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(246,241,231,.97) 0%, rgba(246,241,231,.88) 48%, rgba(246,241,231,.25) 100%); }
+  .cta .inner { position: relative; padding: 70px clamp(30px, 6vw, 90px); max-width: 760px; }
+</style>
+</head>
+<body data-page="inicio">
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="hero-video" aria-hidden="true">
+    <video autoplay muted loop playsinline poster="assets/video/hero-poster.jpg"><source src="assets/video/hero-archivo.mp4" type="video/mp4"></video>
+  </div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow reveal"><i></i>OCR multipágina · Honduras</span>
+      <h1 class="reveal" style="--d:.1s">Cada página de cada PDF, <span class="grad-text">encontrada</span> en segundos.</h1>
+      <p class="lead reveal" style="--d:.2s">Suba un PDF de hasta 50 páginas y archiva.hn lo guarda como <b>un solo documento</b>, lee el texto de cada página y le muestra en qué página está la factura, el RTN o el monto que busca.</p>
+      <div class="hero-ctas reveal" style="--d:.3s">
+        <a class="btn" href="cargar.html"><svg><use href="#i-upload"/></svg>Subir un PDF</a>
+        <a class="btn btn--ghost" href="buscar.html"><svg><use href="#i-search"/></svg>Probar la búsqueda</a>
+      </div>
+      <div class="hero-trust reveal" style="--d:.4s">
+        <div><span class="ico ico--sm ico--verde"><svg><use href="#i-pages"/></svg></span><span><b>50</b>páginas, 1 documento</span></div>
+        <div><span class="ico ico--sm ico--ambar"><svg><use href="#i-hash"/></svg></span><span><b>0</b>OCR duplicados</span></div>
+        <div><span class="ico ico--sm ico--violeta"><svg><use href="#i-retry"/></svg></span><span><b>3×</b>reintento parcial</span></div>
+      </div>
+    </div>
+
+    <div class="stage reveal-r" style="--d:.2s" aria-hidden="true">
+      <div class="stack">
+        <div class="pg"></div><div class="pg"></div><div class="pg"></div><div class="pg"></div>
+        <div class="pg front">
+          <div class="pg-head"><i></i><span>FACTURA</span></div>
+          <div class="ln" style="width:86%"></div><div class="ln" style="width:64%"></div>
+          <div class="ln hit">RTN <mark>0801-1990-123456</mark></div>
+          <div class="ln" style="width:92%"></div><div class="ln" style="width:72%"></div>
+          <div class="ln hit">Total <mark>L 48,250.00</mark></div>
+          <div class="ln" style="width:80%"></div><div class="ln" style="width:55%"></div>
+          <div class="beam"></div>
+          <div class="pg-num">38 / 50</div>
+        </div>
+      </div>
+      <div class="float glass f-progress">
+        <div class="row"><span class="ico ico--xs ico--azul is-live"><svg><use href="#i-scan"/></svg></span><span>Procesando página <span id="hp">18</span> de 50<small>OCR con Gemini · en segundo plano</small></span></div>
+        <div class="bar"><span id="hb" style="--p:36%"></span></div>
+      </div>
+      <div class="float glass f-hit">
+        <div class="top"><span class="ico ico--xs ico--verde"><svg><use href="#i-search"/></svg></span><b>Expediente_Cobro_2026.pdf</b><span class="pgb">pág. 38</span></div>
+        <p>…a nombre de Comercial Los Pinos, <mark>RTN 08011990123456</mark>, por un total de L 48,250.00…</p>
+      </div>
+      <span class="orbit-ico oi-1 ico ico--md ico--turq"><svg><use href="#i-spark"/></svg></span>
+      <span class="orbit-ico oi-2 ico ico--sm ico--ambar"><svg><use href="#i-text"/></svg></span>
+      <span class="orbit-ico oi-3 ico ico--sm ico--violeta"><svg><use href="#i-layers"/></svg></span>
+    </div>
+  </div>
+  <a href="#flujo" class="scroll-cue" aria-label="Bajar"></a>
+</section>
+
+<!-- ================= FLUJO ================= -->
+<section class="section section--linen" id="flujo">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v30c-200 40-420 56-640 38S380 10 200 24 60 60 0 50z"/></svg>
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><i></i>Cómo funciona</span>
+      <h2>Un flujo <span class="ink-u">página por página</span>, sin partir el archivo</h2>
+      <p class="lead">El PDF queda en S3 tal como se subió. Lo que se divide es el trabajo: cada página se lee por separado, se guarda con su número y se puede reintentar sola.</p>
+    </div>
+    <div class="flow">
+      <svg class="flow-path" viewBox="0 0 1200 700" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="flowGrad" x1="0" x2="1"><stop offset="0" stop-color="#1fb2c6"/><stop offset="1" stop-color="#e9a63c"/></linearGradient></defs>
+        <path d="M200 150 C 400 60, 520 260, 600 170 S 900 60, 1000 190 S 1080 420, 820 470 S 420 380, 220 520"/>
+      </svg>
+      <article class="step card leaf reveal" style="--d:.0s"><span class="n">01</span><span class="ico ico--lg ico--azul"><svg><use href="#i-upload"/></svg></span><h3>Carga y huella</h3><p>El archivo sube a S3 y se calcula su SHA-256. Si ya existe, se enlaza al documento original y no se repite el OCR.</p><span class="tag">sha256 · S3 putObject</span></article>
+      <article class="step card leaf-r reveal" style="--d:.1s"><span class="n">02</span><span class="ico ico--lg ico--turq"><svg><use href="#i-pages"/></svg></span><h3>Conteo de páginas</h3><p>Se detecta el total de páginas y se validan los límites de tamaño, páginas y memoria antes de encolar.</p><span class="tag">pdf-lib · getPageCount()</span></article>
+      <article class="step card leaf reveal" style="--d:.2s"><span class="n">03</span><span class="ico ico--lg ico--violeta"><svg><use href="#i-eye"/></svg></span><h3>Clasificación</h3><p>pdf.js lee la capa de texto de cada página. Si tiene texto suficiente es <b>digital</b>; si no, va a OCR.</p><span class="tag">pdfjs · getTextContent()</span></article>
+      <article class="step card leaf-r reveal" style="--d:.0s"><span class="n">04</span><span class="ico ico--lg ico--ambar"><svg><use href="#i-spark"/></svg></span><h3>OCR solo donde hace falta</h3><p>Las páginas escaneadas se convierten en imagen y van a Gemini una por una, con límite de tiempo y concurrencia.</p><span class="tag">Gemini · 4 en paralelo</span></article>
+      <article class="step card leaf reveal" style="--d:.1s"><span class="n">05</span><span class="ico ico--lg ico--verde"><svg><use href="#i-db"/></svg></span><h3>Guardado por página</h3><p>Cada página se guarda con número, texto, origen, estado e intentos. El texto completo queda también en <code>ocrText</code>.</p><span class="tag">document_pages · Drizzle</span></article>
+      <article class="step card leaf-r reveal" style="--d:.2s"><span class="n">06</span><span class="ico ico--lg ico--terra"><svg><use href="#i-search"/></svg></span><h3>Búsqueda con página</h3><p>Cualquier palabra, RTN, identidad o monto devuelve el documento, la página exacta y un fragmento resaltado.</p><span class="tag">índice + normalización</span></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BÚSQUEDA ================= -->
+<section class="section">
+  <div class="wrap search-split">
+    <div class="photo-arch reveal-l">
+      <img src="assets/img/revision-documento.jpg" alt="Persona revisando un documento impreso junto a una laptop" loading="lazy">
+      <div class="badge glass"><span class="ico ico--sm ico--turq"><svg><use href="#i-bolt"/></svg></span>De 50 páginas a la página correcta, en un clic.</div>
+    </div>
+    <div class="reveal-r">
+      <span class="eyebrow"><i></i>Búsqueda documental</span>
+      <h2>Busque el dato. <br>Llegue a la <span class="grad-text">página</span>.</h2>
+      <p class="lead">El resultado le dice en qué página aparece y le muestra el fragmento. Al abrirlo, el visor va directo a esa página.</p>
+      <div class="s-demo card">
+        <div class="s-input"><svg><use href="#i-search"/></svg><span class="typed" id="typed"></span><a class="btn btn--sm" href="buscar.html">Buscar</a></div>
+        <div class="s-chips"><span class="chip" style="color:var(--azul)"><i></i>RTN</span><span class="chip" style="color:var(--verde)"><i></i>Identidad</span><span class="chip" style="color:var(--ambar-2)"><i></i>Monto</span><span class="chip" style="color:var(--violeta)"><i></i>Referencia</span></div>
+        <div class="result"><span class="pgpill" style="--p:76"><span>38<small>DE 50</small></span></span><div><h4>Expediente_Cobro_2026.pdf</h4><p>…Comercial Los Pinos, <mark>RTN 0801-1990-123456</mark>, total L 48,250.00…</p></div><span class="st st--ok">Completado</span></div>
+        <div class="result"><span class="pgpill" style="--p:28"><span>12<small>DE 43</small></span></span><div><h4>Contrato_Arrendamiento_Tegus.pdf</h4><p>…el arrendatario con <mark>RTN 08011990123456</mark> se compromete…</p></div><span class="st st--warn">Con advertencias</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DATOS CLAVE ================= -->
+<section class="section section--linen">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v52c-160-30-380-50-600-24S300 70 0 40z"/></svg>
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><i></i>Datos que importan</span>
+      <h2>Se encuentra igual, con guiones o sin ellos</h2>
+      <p class="lead">Al indexar, los datos clave se guardan también normalizados. Así el error típico del OCR o la forma de escribirlo no le esconde un documento.</p>
+    </div>
+    <div class="keys">
+      <div class="key card blob reveal" data-tilt><span class="ico ico--xl ico--azul lift"><svg><use href="#i-id"/></svg></span><h3>RTN</h3><p>14 dígitos, con o sin separadores.</p><code>0801-1990-123456 → <b>08011990123456</b></code></div>
+      <div class="key card blob reveal" style="--d:.1s;border-radius:44% 56% 52% 48% / 54% 46% 54% 46%" data-tilt><span class="ico ico--xl ico--verde lift"><svg><use href="#i-lock"/></svg></span><h3>Identidad</h3><p>DNI hondureño de 13 dígitos.</p><code>0801 1985 04512 → <b>0801198504512</b></code></div>
+      <div class="key card blob reveal" style="--d:.2s;border-radius:52% 48% 40% 60% / 48% 58% 42% 52%" data-tilt><span class="ico ico--xl ico--ambar lift"><svg><use href="#i-money"/></svg></span><h3>Montos</h3><p>Lempiras y dólares, con y sin comas.</p><code>L 48,250.00 → <b>48250.00</b></code></div>
+      <div class="key card blob reveal" style="--d:.3s;border-radius:60% 40% 56% 44% / 44% 52% 48% 56%" data-tilt><span class="ico ico--xl ico--violeta lift"><svg><use href="#i-hash"/></svg></span><h3>Referencias</h3><p>Facturas, CAI y números de expediente.</p><code>FAC-000-001-01 → <b>FAC00000101</b></code></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ESTADOS ================= -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><i></i>Estados claros</span>
+      <h2>Siempre sabe en qué va cada documento</h2>
+      <p class="lead">Puede cerrar la pantalla: el trabajo sigue en segundo plano y el estado se actualiza solo.</p>
+    </div>
+    <div class="states">
+      <div class="state capsule reveal"><span class="ico ico--md ico--ink"><svg><use href="#i-clock"/></svg></span><div><h4>Pendiente</h4><p>En la cola, esperando su turno.</p></div><span class="st st--pend">Pendiente</span></div>
+      <div class="state capsule reveal" style="--d:.08s"><span class="ico ico--md ico--azul is-live"><svg><use href="#i-scan"/></svg></span><div><h4>Procesando</h4><p>“Procesando página 18 de 50”, en vivo.</p></div><span class="st st--proc">Procesando</span></div>
+      <div class="state capsule reveal" style="--d:.16s"><span class="ico ico--md ico--verde"><svg><use href="#i-check"/></svg></span><div><h4>Completado</h4><p>Las 50 páginas tienen texto y se pueden buscar.</p></div><span class="st st--ok">Completado</span></div>
+      <div class="state capsule reveal" style="--d:.24s"><span class="ico ico--md ico--ambar"><svg><use href="#i-alert"/></svg></span><div><h4>Completado con advertencias</h4><p>Algunas páginas fallaron; el resto ya se puede buscar.</p></div><span class="st st--warn">Advertencias</span></div>
+      <div class="state capsule reveal" style="--d:.32s"><span class="ico ico--md ico--rojo"><svg><use href="#i-x"/></svg></span><div><h4>Error</h4><p>El archivo no se pudo leer o superó los límites.</p></div><span class="st st--err">Error</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CIFRAS (CUERO) ================= -->
+<section class="section section--leather">
+  <div class="wrap">
+    <div class="section-head center reveal" style="position:relative;z-index:2">
+      <span class="eyebrow" style="color:#6b3f17"><i style="background:var(--ambar)"></i>Control y costos</span>
+      <h2 style="color:#2a1d10">Límites claros. Costos bajo control.</h2>
+    </div>
+    <div class="stats">
+      <div class="stat ticket reveal"><div class="num"><span data-count="50">0</span></div><p>páginas máximo por PDF</p></div>
+      <div class="stat ticket reveal" style="--d:.1s"><div class="num"><span data-count="4">0</span></div><p>páginas en paralelo</p></div>
+      <div class="stat ticket reveal" style="--d:.2s"><div class="num"><span data-count="90">0</span><em>s</em></div><p>límite por página</p></div>
+      <div class="stat ticket reveal" style="--d:.3s"><div class="num"><span data-count="3">0</span><em>×</em></div><p>reintentos con espera creciente</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REINTENTO PARCIAL ================= -->
+<section class="section">
+  <div class="wrap retry-split">
+    <div class="reveal-l">
+      <span class="eyebrow"><i></i>Errores parciales</span>
+      <h2>Si fallan 3 páginas, se reintentan <span class="grad-text">esas 3</span></h2>
+      <p class="lead">Nada de volver a pagar OCR por las 47 que ya están bien. El documento queda “completado con advertencias” y ya se puede buscar mientras tanto.</p>
+      <a class="btn btn--ambar" href="documento.html"><svg><use href="#i-grid"/></svg>Ver el mapa de páginas</a>
+    </div>
+    <div class="reveal-r">
+      <div class="card cut mini-map" id="miniMap"></div>
+      <div class="legend">
+        <span><i style="background:#dbe9f5;box-shadow:inset 0 0 0 1.5px var(--azul)"></i>Texto digital</span>
+        <span><i style="background:#dbeee5;box-shadow:inset 0 0 0 1.5px var(--verde)"></i>OCR listo</span>
+        <span><i style="background:#f7d7d2;box-shadow:inset 0 0 0 2px var(--rojo)"></i>Falló</span>
+        <span><i style="background:#fbe9c6;box-shadow:inset 0 0 0 2px var(--ambar)"></i>Reintentando</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TECNOLOGÍA ================= -->
+<section class="section section--linen">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v44c-240 40-480 40-720 10S240 20 0 56z"/></svg>
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><i></i>Tecnología</span>
+      <h2>Integrado al stack que ya usan</h2>
+      <p class="lead">Sin reconstruir el sistema: se suma el procesamiento multipágina sobre su base actual.</p>
+    </div>
+    <div class="tech">
+      <div class="arch reveal"><span class="ico ico--xl ico--azul"><svg><use href="#i-react"/></svg></span><h4>React 19</h4><p>Progreso en vivo y visor</p></div>
+      <div class="arch reveal" style="--d:.05s"><span class="ico ico--xl ico--azul"><svg><use href="#i-ts"/></svg></span><h4>TypeScript</h4><p>Tipos de punta a punta</p></div>
+      <div class="arch reveal" style="--d:.1s"><span class="ico ico--xl ico--verde"><svg><use href="#i-node"/></svg></span><h4>Node + Express</h4><p>Worker en segundo plano</p></div>
+      <div class="arch reveal" style="--d:.15s"><span class="ico ico--xl ico--violeta"><svg><use href="#i-api"/></svg></span><h4>tRPC</h4><p>Estado y progreso</p></div>
+      <div class="arch reveal" style="--d:.2s"><span class="ico ico--xl ico--verde"><svg><use href="#i-drop"/></svg></span><h4>Drizzle ORM</h4><p>Migración y consultas</p></div>
+      <div class="arch reveal" style="--d:.25s"><span class="ico ico--xl ico--azul"><svg><use href="#i-db"/></svg></span><h4>MySQL / TiDB</h4><p>Páginas indexadas</p></div>
+      <div class="arch reveal" style="--d:.3s"><span class="ico ico--xl ico--ambar"><svg><use href="#i-cloud"/></svg></span><h4>Amazon S3</h4><p>Un solo PDF original</p></div>
+      <div class="arch reveal" style="--d:.35s"><span class="ico ico--xl ico--terra"><svg><use href="#i-pdf"/></svg></span><h4>pdf.js + pdf-lib</h4><p>Texto y páginas</p></div>
+      <div class="arch reveal" style="--d:.4s"><span class="ico ico--xl ico--turq"><svg><use href="#i-spark"/></svg></span><h4>Gemini</h4><p>OCR de páginas escaneadas</p></div>
+      <div class="arch reveal" style="--d:.45s"><span class="ico ico--xl ico--ink"><svg><use href="#i-eye"/></svg></span><h4>Tesseract</h4><p>Respaldo sin costo</p></div>
+      <div class="arch reveal" style="--d:.5s"><span class="ico ico--xl ico--ambar"><svg><use href="#i-flask"/></svg></span><h4>Vitest</h4><p>Digital, escaneado, fallido, duplicado</p></div>
+      <div class="arch reveal" style="--d:.55s"><span class="ico ico--xl ico--turq"><svg><use href="#i-wind"/></svg></span><h4>Tailwind 4</h4><p>Interfaz consistente</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section class="section">
+  <div class="wrap">
+    <div class="cta reveal">
+      <img src="assets/img/equipo-trabajo.jpg" alt="Equipo trabajando con laptops y documentos en una mesa" loading="lazy">
+      <div class="inner">
+        <span class="eyebrow"><i></i>Demostración</span>
+        <h2>Pruébelo con un PDF real de 30 a 50 páginas</h2>
+        <p class="lead">Suba el archivo, cierre la pantalla y vuelva cuando quiera: cada página va a estar lista para buscar.</p>
+        <div class="hero-ctas"><a class="btn" href="panel.html"><svg><use href="#i-grid"/></svg>Abrir el panel</a><a class="btn btn--ghost" href="tecnologia.html"><svg><use href="#i-code"/></svg>Ver la arquitectura</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/js/layout.js"></script>
+<script>
+  // Progreso del hero
+  let p = 18; const hp = document.getElementById('hp'), hb = document.getElementById('hb');
+  setInterval(() => { p = p >= 50 ? 1 : p + 1; hp.textContent = p; hb.style.setProperty('--p', (p / 50 * 100) + '%'); }, 900);
+
+  // Texto que se escribe solo
+  const qs = ['RTN 0801-1990-123456', 'L 48,250.00', 'FAC-000-001-01-00004512', 'Comercial Los Pinos'];
+  const ty = document.getElementById('typed'); let qi = 0, ci = 0, del = false;
+  (function tick() {
+    const q = qs[qi]; ty.textContent = q.slice(0, ci);
+    if (!del && ci++ > q.length + 14) del = true;
+    if (del && ci-- <= 0) { del = false; qi = (qi + 1) % qs.length; }
+    setTimeout(tick, del ? 30 : 85);
+  })();
+
+  // Mini mapa de reintento
+  const mm = document.getElementById('miniMap'); const failed = [7, 23, 41];
+  mm.innerHTML = Array.from({ length: 50 }, (_, i) => `<i class="${failed.includes(i) ? 'f' : (i % 3 === 0 ? 'd' : '')}" title="Página ${i + 1}"></i>`).join('');
+  const cells = mm.children;
+  setInterval(() => {
+    failed.forEach((n, k) => setTimeout(() => { cells[n].className = 'r'; setTimeout(() => cells[n].className = '', 1400); }, k * 500));
+    setTimeout(() => failed.forEach((n) => cells[n].className = 'f'), 4800);
+  }, 6500);
+</script>
+</body>
+</html>

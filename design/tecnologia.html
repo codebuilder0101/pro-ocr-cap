@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tecnología y arquitectura · archiva.hn</title>
+<meta property="og:title" content="Arquitectura del OCR multipágina · archiva.hn">
+<meta property="og:image" content="assets/og/og-archiva.png">
+<link rel="icon" href="assets/favicon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+<link rel="icon" href="assets/favicon/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/styles.css">
+<style>
+  .subnav { position: sticky; top: var(--nav-h); z-index: 20; padding: 14px 0; background: rgba(246,241,231,.8); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .subnav .wrap { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+  .subnav a { flex-shrink: 0; font-weight: 800; font-size: 1.02rem; padding: 10px 18px; border-radius: 999px; color: var(--ink-2); background: rgba(255,255,255,.6); border: 1px solid var(--line); transition: .3s; }
+  .subnav a:hover, .subnav a.on { background: var(--ink); color: #fff; }
+
+  /* Arquitectura */
+  .arch-d { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: auto auto auto; gap: 60px 34px; }
+  .arch-d svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+  .arch-d svg.lines path { fill: none; stroke: var(--azul); stroke-width: 2.5; stroke-dasharray: 7 9; opacity: .55; animation: flowDash 20s linear infinite; }
+  @keyframes flowDash { to { stroke-dashoffset: -600; } }
+  .node { position: relative; z-index: 1; padding: 26px 22px; text-align: center; }
+  .node .ico { margin: 0 auto 14px; }
+  .node h4 { font-family: var(--f-ui); font-size: 1.12rem; margin: 0 0 4px; }
+  .node p { margin: 0; color: var(--ink-3); font-size: .9rem; line-height: 1.45; }
+  .node.wide { grid-column: span 2; }
+  .node.worker { grid-column: 1 / -1; padding: 30px; text-align: left; background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(240,250,251,.85)); }
+  .node.worker > div:first-child .ico { margin: 0; }
+  .worker-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 20px; }
+  .ws { padding: 18px 14px; border-radius: 22px; background: #fff; box-shadow: var(--sh-1); text-align: center; position: relative; }
+  .ws:not(:last-child)::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); font-weight: 800; color: var(--turq-2); font-size: 1.3rem; }
+  .ws .ico { margin: 0 auto 10px; }
+  .ws b { display: block; font-size: .98rem; } .ws small { color: var(--ink-3); font-weight: 600; font-size: .82rem; }
+  @media (max-width: 1000px) { .arch-d { grid-template-columns: 1fr 1fr; } .worker-steps { grid-template-columns: 1fr 1fr; } .ws::after { display: none; } .arch-d svg.lines { display: none; } }
+
+  /* Modelo de datos */
+  .schema { display: grid; grid-template-columns: 1fr 1.15fr; gap: 34px; align-items: start; }
+  @media (max-width: 1000px) { .schema { grid-template-columns: 1fr; } }
+  .tbl h3 { display: flex; align-items: center; gap: 14px; font-family: var(--f-mono); font-size: 1.25rem; margin-bottom: 18px; }
+  .tbl .tag { font-family: var(--f-ui); font-size: .78rem; font-weight: 800; padding: 5px 12px; border-radius: 999px; background: #e1f0fa; color: var(--azul-2); }
+  .tbl .tag.new { background: #def3e9; color: var(--verde-2); }
+  .col { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 11px 0; border-bottom: 1px dashed var(--line); font-family: var(--f-mono); font-size: .92rem; }
+  .col:last-child { border: 0; }
+  .col span:last-child { color: var(--ink-3); }
+  .col.add span:first-child::before { content: "+ "; color: var(--verde); font-weight: 800; }
+  .col em { font-style: normal; font-family: var(--f-ui); font-size: .78rem; font-weight: 700; color: var(--ambar-2); margin-left: 8px; }
+  .code { margin-top: 26px; padding: 26px; border-radius: 24px; background: #fbf7ef; background-image: var(--tx-linen); box-shadow: inset 0 0 0 1px rgba(160,120,60,.2); font-family: var(--f-mono); font-size: .86rem; line-height: 1.75; white-space: pre; overflow-x: auto; color: var(--ink-2); }
+  .code .k { color: var(--violeta-2); font-weight: 700; } .code .s { color: var(--verde-2); } .code .c { color: var(--ink-3); font-style: italic; } .code .f { color: var(--azul-2); font-weight: 700; }
+
+  /* Máquina de estados */
+  .sm { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; align-items: center; }
+  .sm-node { text-align: center; position: relative; }
+  .sm-node .ico { margin: 0 auto 16px; }
+  .sm-node h4 { font-family: var(--f-ui); font-size: 1.1rem; margin: 0 0 6px; }
+  .sm-node p { font-size: .9rem; color: var(--ink-3); margin: 0; line-height: 1.4; }
+  .sm-node code { display: inline-block; margin-top: 10px; font-family: var(--f-mono); font-size: .78rem; padding: 4px 10px; border-radius: 8px; background: rgba(29,42,61,.06); }
+  .sm-arrow { position: absolute; top: 54px; height: 3px; background: linear-gradient(90deg, var(--turq), var(--ambar)); border-radius: 3px; }
+  .sm-loop { margin-top: 40px; display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; font-weight: 700; color: var(--ink-2); }
+  @media (max-width: 1000px) { .sm { grid-template-columns: 1fr 1fr; gap: 40px 20px; } .sm-arrow { display: none; } }
+
+  /* Límites */
+  .limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+  @media (max-width: 1000px) { .limits { grid-template-columns: 1fr; } }
+  .limit { padding: 36px 30px; display: flex; gap: 22px; align-items: flex-start; }
+  .limit h4 { font-family: var(--f-ui); font-size: 1.15rem; margin: 0 0 6px; }
+  .limit p { margin: 0; color: var(--ink-2); font-size: .98rem; }
+  .limit .v { font-family: var(--f-display); font-weight: 800; font-size: 2.2rem; line-height: 1; margin-bottom: 8px; color: var(--azul-2); }
+
+  /* Costos */
+  .costs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; position: relative; z-index: 2; }
+  @media (max-width: 1100px) { .costs { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 620px) { .costs { grid-template-columns: 1fr; } }
+  .prov { padding: 34px 26px; text-align: center; background: rgba(255,248,236,.82); color: var(--ink); }
+  .prov.rec { background: #fffdf6; box-shadow: 0 0 0 3px var(--ambar), var(--sh-2); }
+  .prov .ico { margin: 0 auto 18px; }
+  .prov h4 { font-family: var(--f-ui); font-size: 1.2rem; margin: 0 0 6px; }
+  .prov .badge { display: inline-block; margin-bottom: 14px; font-size: .78rem; font-weight: 800; padding: 5px 12px; border-radius: 999px; background: var(--ambar); color: #3b2508; }
+  .prov ul { list-style: none; margin: 14px 0 0; padding: 0; text-align: left; font-size: .94rem; color: var(--ink-2); }
+  .prov li { padding: 6px 0 6px 26px; position: relative; }
+  .prov li::before { content: "●"; position: absolute; left: 4px; color: var(--turq-2); font-size: .7rem; top: 9px; }
+  .saving { position: relative; z-index: 2; margin-top: 40px; padding: 30px 34px; display: flex; gap: 30px; align-items: center; flex-wrap: wrap; background: rgba(255,250,240,.9); color: var(--ink); }
+  .saving .big { font-family: var(--f-display); font-weight: 800; font-size: 3.6rem; line-height: 1; color: var(--verde-2); }
+  .saving .bars { flex: 1; min-width: 260px; display: grid; gap: 12px; }
+  .saving .bars div { display: grid; grid-template-columns: 170px 1fr 60px; gap: 14px; align-items: center; font-weight: 700; font-size: .95rem; }
+
+  /* Pruebas */
+  .tests { display: grid; grid-template-columns: 1fr 1.1fr; gap: 34px; align-items: start; }
+  @media (max-width: 1000px) { .tests { grid-template-columns: 1fr; } }
+  .tcase { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px; margin-bottom: 16px; }
+  .tcase h4 { font-family: var(--f-ui); font-size: 1.08rem; margin: 0 0 4px; }
+  .tcase p { margin: 0; color: var(--ink-2); font-size: .95rem; }
+  .term { border-radius: 26px; overflow: hidden; box-shadow: var(--sh-3); background: #fbf8f1; border: 1px solid rgba(160,120,60,.18); }
+  .term-bar { display: flex; gap: 8px; align-items: center; padding: 14px 18px; background: #efe6d5; }
+  .term-bar i { width: 13px; height: 13px; border-radius: 50%; }
+  .term-bar span { margin-left: 10px; font-family: var(--f-mono); font-size: .82rem; color: var(--ink-3); font-weight: 700; }
+  .term pre { margin: 0; padding: 24px; font-family: var(--f-mono); font-size: .88rem; line-height: 1.8; color: var(--ink-2); white-space: pre-wrap; min-height: 420px; }
+  .term .ok { color: var(--verde-2); font-weight: 700; } .term .dim { color: var(--ink-3); } .term .hl { color: var(--azul-2); font-weight: 700; }
+
+  .stack-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 40px 20px; text-align: center; }
+  .stack-big div { display: flex; flex-direction: column; align-items: center; gap: 14px; font-weight: 800; font-size: 1.05rem; }
+  .stack-big small { display: block; font-weight: 600; color: var(--ink-3); font-size: .85rem; margin-top: -8px; }
+</style>
+</head>
+<body data-page="tecnologia">
+
+<section class="page-hero">
+  <span class="orb" style="width:440px;height:440px;background:#bfe6ee;right:-140px;top:-120px"></span>
+  <div class="wrap">
+    <div class="reveal-l">
+      <div class="crumbs"><a href="index.html">Inicio</a> › <span>Tecnología</span></div>
+      <h1>Cómo está <span class="grad-text">construido</span></h1>
+      <p class="lead">Un pipeline por página sobre el stack actual de archiva.hn: React 19, Express, tRPC, Drizzle, MySQL/TiDB, S3 y el servicio interno de Gemini.</p>
+    </div>
+    <div class="page-hero-img reveal-r"><img src="assets/img/archivo-papeles.jpg" alt="Pila de documentos impresos sobre un escritorio"></div>
+  </div>
+</section>
+
+<nav class="subnav" aria-label="Secciones">
+  <div class="wrap">
+    <a href="#flujo">Arquitectura</a><a href="#datos">Modelo de datos</a><a href="#estados">Estados</a><a href="#limites">Límites</a><a href="#costos">Costos de OCR</a><a href="#pruebas">Pruebas</a><a href="#stack">Stack</a>
+  </div>
+</nav>
+
+<!-- ARQUITECTURA -->
+<section class="section" id="flujo">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><i></i>Arquitectura</span>
+      <h2>El PDF no se divide. <span class="ink-u">El trabajo sí.</span></h2>
+      <p class="lead">La API responde de inmediato y deja el trabajo en la cola. Un worker procesa las páginas de a poco y guarda cada resultado por separado.</p>
+    </div>
+    <div class="arch-d" id="archD">
+      <svg class="lines" id="lines"></svg>
+      <div class="node card blob reveal" data-n="ui"><span class="ico ico--lg ico--azul"><svg><use href="#i-react"/></svg></span><h4>React 19</h4><p>Carga, progreso en vivo, mapa de páginas, visor</p></div>
+      <div class="node card leaf reveal" style="--d:.08s" data-n="api"><span class="ico ico--lg ico--violeta"><svg><use href="#i-api"/></svg></span><h4>tRPC + Express</h4><p><code>documents.upload</code>, <code>progress</code>, <code>retryFailed</code>, <code>search</code></p></div>
+      <div class="node card leaf-r reveal" style="--d:.16s" data-n="s3"><span class="ico ico--lg ico--ambar"><svg><use href="#i-cloud"/></svg></span><h4>Amazon S3</h4><p>Un objeto por documento, el PDF original</p></div>
+      <div class="node card blob reveal" style="--d:.24s;border-radius:44% 56% 52% 48% / 54% 46% 54% 46%" data-n="db"><span class="ico ico--lg ico--verde"><svg><use href="#i-db"/></svg></span><h4>MySQL / TiDB</h4><p><code>documents</code> + <code>document_pages</code> con Drizzle</p></div>
+      <div class="node card cut wide reveal" data-n="queue"><span class="ico ico--lg ico--terra"><svg><use href="#i-queue"/></svg></span><h4>Cola de OCR existente</h4><p>Un trabajo por documento, con candado por SHA-256 para no duplicar</p></div>
+      <div class="node card cut wide reveal" style="--d:.08s" data-n="gem"><span class="ico ico--lg ico--turq"><svg><use href="#i-spark"/></svg></span><h4>Servicio interno de Gemini</h4><p>Recibe una página como imagen y devuelve texto. Tesseract como respaldo.</p></div>
+      <div class="node card worker reveal" data-n="worker">
+        <div style="display:flex;gap:18px;align-items:center"><span class="ico ico--lg ico--ink is-live"><svg><use href="#i-cpu"/></svg></span><div><h4 style="font-size:1.4rem">Worker de páginas</h4><p style="font-size:1rem">Procesa en segundo plano, 4 páginas a la vez, con límite de tiempo y memoria</p></div></div>
+        <div class="worker-steps">
+          <div class="ws"><span class="ico ico--sm ico--azul"><svg><use href="#i-pages"/></svg></span><b>Contar</b><small>pdf-lib</small></div>
+          <div class="ws"><span class="ico ico--sm ico--violeta"><svg><use href="#i-eye"/></svg></span><b>Clasificar</b><small>pdf.js getTextContent</small></div>
+          <div class="ws"><span class="ico ico--sm ico--ambar"><svg><use href="#i-scan"/></svg></span><b>Rasterizar</b><small>solo escaneadas, 200 dpi</small></div>
+          <div class="ws"><span class="ico ico--sm ico--turq"><svg><use href="#i-spark"/></svg></span><b>OCR</b><small>Gemini, 90 s máx.</small></div>
+          <div class="ws"><span class="ico ico--sm ico--verde"><svg><use href="#i-db"/></svg></span><b>Guardar</b><small>página + progreso</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MODELO DE DATOS -->
+<section class="section section--linen" id="datos">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v30c-200 40-420 56-640 38S380 10 200 24 60 60 0 50z"/></svg>
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><i></i>Modelo de datos</span>
+      <h2>Una tabla de páginas junto al documento</h2>
+      <p class="lead">Se conservan <code>ocrText</code> y <code>ocrStatus</code>. Se agrega una tabla relacionada para el texto, el estado y los intentos de cada página.</p>
+    </div>
+    <div class="schema">
+      <div class="tbl sheet reveal-l">
+        <h3><span class="ico ico--sm ico--azul"><svg><use href="#i-pdf"/></svg></span>documents <span class="tag">existente</span></h3>
+        <div class="col"><span>id</span><span>bigint pk</span></div>
+        <div class="col"><span>sha256</span><span>char(64) unique</span></div>
+        <div class="col"><span>s3Key</span><span>varchar</span></div>
+        <div class="col"><span>ocrStatus</span><span>enum</span></div>
+        <div class="col"><span>ocrText</span><span>longtext<em>texto completo</em></span></div>
+        <div class="col add"><span>pageCount</span><span>smallint</span></div>
+        <div class="col add"><span>pagesDone</span><span>smallint</span></div>
+        <div class="col add"><span>pagesFailed</span><span>smallint</span></div>
+        <div class="col add"><span>processingStartedAt</span><span>datetime</span></div>
+      </div>
+      <div class="reveal-r">
+        <div class="tbl sheet">
+          <h3><span class="ico ico--sm ico--verde"><svg><use href="#i-layers"/></svg></span>document_pages <span class="tag new">nueva</span></h3>
+          <div class="col add"><span>documentId · pageNumber</span><span>pk compuesta</span></div>
+          <div class="col add"><span>source</span><span>'digital' | 'ocr'</span></div>
+          <div class="col add"><span>status</span><span>pending · done · failed</span></div>
+          <div class="col add"><span>text</span><span>mediumtext</span></div>
+          <div class="col add"><span>textNormalized</span><span>mediumtext<em>RTN, DNI, montos</em></span></div>
+          <div class="col add"><span>attempts · lastError</span><span>tinyint · varchar</span></div>
+          <div class="col add"><span>durationMs</span><span>int</span></div>
+        </div>
+        <div class="code"><span class="c">// drizzle/schema.ts</span>
+<span class="k">export const</span> documentPages = <span class="f">mysqlTable</span>(<span class="s">'document_pages'</span>, {
+  documentId: <span class="f">bigint</span>(<span class="s">'document_id'</span>).<span class="f">notNull</span>(),
+  pageNumber: <span class="f">smallint</span>(<span class="s">'page_number'</span>).<span class="f">notNull</span>(),
+  source:     <span class="f">mysqlEnum</span>(<span class="s">'source'</span>, [<span class="s">'digital'</span>, <span class="s">'ocr'</span>]),
+  status:     <span class="f">mysqlEnum</span>(<span class="s">'status'</span>, [<span class="s">'pending'</span>, <span class="s">'done'</span>, <span class="s">'failed'</span>]),
+  text:       <span class="f">mediumtext</span>(<span class="s">'text'</span>),
+  attempts:   <span class="f">tinyint</span>(<span class="s">'attempts'</span>).<span class="f">default</span>(0),
+}, (t) => ({ pk: <span class="f">primaryKey</span>({ columns: [t.documentId, t.pageNumber] }) }));</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ESTADOS -->
+<section class="section" id="estados">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><i></i>Estados</span>
+      <h2>Cinco estados, sin ambigüedad</h2>
+      <p class="lead">El estado del documento se calcula a partir del estado de sus páginas.</p>
+    </div>
+    <div class="sm">
+      <div class="sm-arrow" style="left:12%;width:16%"></div><div class="sm-arrow" style="left:32%;width:16%"></div><div class="sm-arrow" style="left:52%;width:16%"></div><div class="sm-arrow" style="left:72%;width:16%"></div>
+      <div class="sm-node reveal"><span class="ico ico--xl ico--ink"><svg><use href="#i-clock"/></svg></span><h4>Pendiente</h4><p>En cola</p><code>pending</code></div>
+      <div class="sm-node reveal" style="--d:.08s"><span class="ico ico--xl ico--azul is-live"><svg><use href="#i-scan"/></svg></span><h4>Procesando</h4><p>Página N de M</p><code>processing</code></div>
+      <div class="sm-node reveal" style="--d:.16s"><span class="ico ico--xl ico--verde"><svg><use href="#i-check"/></svg></span><h4>Completado</h4><p>Todas con texto</p><code>completed</code></div>
+      <div class="sm-node reveal" style="--d:.24s"><span class="ico ico--xl ico--ambar"><svg><use href="#i-alert"/></svg></span><h4>Con advertencias</h4><p>Algunas fallaron</p><code>completed_with_warnings</code></div>
+      <div class="sm-node reveal" style="--d:.32s"><span class="ico ico--xl ico--rojo"><svg><use href="#i-x"/></svg></span><h4>Error</h4><p>Archivo ilegible o fuera de límites</p><code>error</code></div>
+    </div>
+    <div class="sm-loop reveal"><span class="ico ico--sm ico--terra"><svg><use href="#i-retry"/></svg></span><span>“Reintentar fallidas” devuelve solo esas páginas a <code class="mono">pending</code>. Espera de 2 s, 8 s y 32 s entre intentos, máximo 3.</span></div>
+  </div>
+</section>
+
+<!-- LÍMITES -->
+<section class="section section--linen" id="limites">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v52c-160-30-380-50-600-24S300 70 0 40z"/></svg>
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><i></i>Control</span>
+      <h2>Límites que protegen el servidor</h2>
+    </div>
+    <div class="limits">
+      <div class="limit card leaf reveal"><span class="ico ico--lg ico--azul"><svg><use href="#i-pdf"/></svg></span><div><div class="v">60 MB</div><h4>Tamaño del archivo</h4><p>Se valida antes de subir a S3.</p></div></div>
+      <div class="limit card leaf-r reveal" style="--d:.08s"><span class="ico ico--lg ico--turq"><svg><use href="#i-pages"/></svg></span><div><div class="v">50</div><h4>Páginas por documento</h4><p>Configurable por variable de entorno.</p></div></div>
+      <div class="limit card leaf reveal" style="--d:.16s"><span class="ico ico--lg ico--ambar"><svg><use href="#i-timer"/></svg></span><div><div class="v">90 s</div><h4>Tiempo por página</h4><p>Si se pasa, la página falla sola, no el documento.</p></div></div>
+      <div class="limit card leaf-r reveal"><span class="ico ico--lg ico--verde"><svg><use href="#i-cpu"/></svg></span><div><div class="v">4</div><h4>Páginas en paralelo</h4><p>Una imagen a la vez en memoria por página; se libera al terminar.</p></div></div>
+      <div class="limit card leaf reveal" style="--d:.08s"><span class="ico ico--lg ico--violeta"><svg><use href="#i-hash"/></svg></span><div><div class="v">1</div><h4>Trabajo por SHA-256</h4><p>El mismo archivo nunca crea un segundo trabajo de OCR.</p></div></div>
+      <div class="limit card leaf-r reveal" style="--d:.16s"><span class="ico ico--lg ico--terra"><svg><use href="#i-clock"/></svg></span><div><div class="v">15 min</div><h4>Tiempo por documento</h4><p>Lo que quede pendiente se marca para reintento.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- COSTOS -->
+<section class="section section--leather" id="costos">
+  <div class="wrap">
+    <div class="section-head center reveal" style="position:relative;z-index:2">
+      <span class="eyebrow" style="color:#6b3f17"><i style="background:var(--ambar)"></i>Proveedor de OCR</span>
+      <h2 style="color:#2a1d10">Gemini, porque ya está integrado</h2>
+      <p class="lead" style="color:#3d2a16">Lo que más ahorra no es el proveedor, es no mandar a OCR las páginas que ya traen texto.</p>
+    </div>
+    <div class="costs">
+      <div class="prov ticket rec reveal"><span class="badge">Recomendado</span><span class="ico ico--lg ico--turq"><svg><use href="#i-spark"/></svg></span><h4>Gemini</h4><ul><li>Ya en producción</li><li>Bueno con facturas en español</li><li>Pago por página procesada</li></ul></div>
+      <div class="prov ticket reveal" style="--d:.08s"><span class="ico ico--lg ico--ink"><svg><use href="#i-eye"/></svg></span><h4>Tesseract</h4><ul><li>Sin costo por página</li><li>Corre en el mismo worker</li><li>Respaldo si Gemini falla</li></ul></div>
+      <div class="prov ticket reveal" style="--d:.16s"><span class="ico ico--lg ico--azul"><svg><use href="#i-scan"/></svg></span><h4>Document AI</h4><ul><li>Muy preciso en formularios</li><li>Otro proveedor y otra cuenta</li><li>Costo por página</li></ul></div>
+      <div class="prov ticket reveal" style="--d:.24s"><span class="ico ico--lg ico--ambar"><svg><use href="#i-cloud"/></svg></span><h4>AWS Textract</h4><ul><li>Encaja con S3</li><li>Tablas y formularios</li><li>Costo por página</li></ul></div>
+    </div>
+    <div class="saving card leaf reveal">
+      <div><div class="big">−62%</div><b>llamadas de OCR</b></div>
+      <div class="bars">
+        <div><span>Todo el PDF a OCR</span><div class="bar bar--warn"><span style="--p:100%"></span></div><span class="mono">50</span></div>
+        <div><span>Solo escaneadas</span><div class="bar bar--ok"><span style="--p:38%"></span></div><span class="mono">19</span></div>
+      </div>
+      <p style="margin:0;max-width:280px;color:var(--ink-2);font-size:.95rem">Ejemplo: expediente de 50 páginas con 31 páginas digitales.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PRUEBAS -->
+<section class="section" id="pruebas">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><i></i>Pruebas con Vitest</span>
+      <h2>Los cuatro casos del alcance, probados</h2>
+    </div>
+    <div class="tests">
+      <div>
+        <div class="tcase card capsule reveal" style="border-radius:999px 40px 40px 999px"><span class="ico ico--md ico--azul"><svg><use href="#i-text"/></svg></span><div><h4>PDF digital</h4><p>50 páginas con texto: 0 llamadas a OCR.</p></div></div>
+        <div class="tcase card capsule reveal" style="--d:.08s;border-radius:999px 40px 40px 999px"><span class="ico ico--md ico--ambar"><svg><use href="#i-scan"/></svg></span><div><h4>PDF escaneado</h4><p>Cada página va a OCR y se guarda en orden.</p></div></div>
+        <div class="tcase card capsule reveal" style="--d:.16s;border-radius:999px 40px 40px 999px"><span class="ico ico--md ico--rojo"><svg><use href="#i-alert"/></svg></span><div><h4>Parcialmente fallido</h4><p>3 fallan, el reintento solo toca esas 3.</p></div></div>
+        <div class="tcase card capsule reveal" style="--d:.24s;border-radius:999px 40px 40px 999px"><span class="ico ico--md ico--violeta"><svg><use href="#i-hash"/></svg></span><div><h4>Duplicado</h4><p>Mismo SHA-256: no se crea otro trabajo.</p></div></div>
+      </div>
+      <div class="term reveal-r">
+        <div class="term-bar"><i style="background:#ef8e6c"></i><i style="background:#f6c46a"></i><i style="background:#5cc996"></i><span>pnpm vitest run</span></div>
+        <pre id="term"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STACK -->
+<section class="section section--linen" id="stack">
+  <svg class="wave-top" viewBox="0 0 1440 90" preserveAspectRatio="none" style="--wave:var(--paper)"><path d="M0 0h1440v44c-240 40-480 40-720 10S240 20 0 56z"/></svg>
+  <div class="wrap">
+    <div class="section-head center reveal"><span class="eyebrow"><i></i>Stack</span><h2>Herramientas del proyecto</h2></div>
+    <div class="stack-big">
+      <div class="reveal"><span class="ico ico--xl ico--azul"><svg><use href="#i-react"/></svg></span>React 19<small>Interfaz</small></div>
+      <div class="reveal" style="--d:.04s"><span class="ico ico--xl ico--azul"><svg><use href="#i-ts"/></svg></span>TypeScript<small>Sin errores</small></div>
+      <div class="reveal" style="--d:.08s"><span class="ico ico--xl ico--turq"><svg><use href="#i-wind"/></svg></span>Tailwind 4<small>Estilos</small></div>
+      <div class="reveal" style="--d:.12s"><span class="ico ico--xl ico--verde"><svg><use href="#i-node"/></svg></span>Node + Express<small>API y worker</small></div>
+      <div class="reveal" style="--d:.16s"><span class="ico ico--xl ico--violeta"><svg><use href="#i-api"/></svg></span>tRPC<small>Progreso</small></div>
+      <div class="reveal" style="--d:.2s"><span class="ico ico--xl ico--verde"><svg><use href="#i-drop"/></svg></span>Drizzle<small>Migraciones</small></div>
+      <div class="reveal" style="--d:.24s"><span class="ico ico--xl ico--azul"><svg><use href="#i-db"/></svg></span>MySQL / TiDB<small>Datos</small></div>
+      <div class="reveal" style="--d:.28s"><span class="ico ico--xl ico--ambar"><svg><use href="#i-cloud"/></svg></span>S3<small>Archivos</small></div>
+      <div class="reveal" style="--d:.32s"><span class="ico ico--xl ico--terra"><svg><use href="#i-pdf"/></svg></span>pdf.js · pdf-lib<small>PDF</small></div>
+      <div class="reveal" style="--d:.36s"><span class="ico ico--xl ico--turq"><svg><use href="#i-spark"/></svg></span>Gemini<small>OCR e IA</small></div>
+      <div class="reveal" style="--d:.4s"><span class="ico ico--xl ico--ink"><svg><use href="#i-eye"/></svg></span>Tesseract<small>Respaldo</small></div>
+      <div class="reveal" style="--d:.44s"><span class="ico ico--xl ico--ambar"><svg><use href="#i-flask"/></svg></span>Vitest<small>Pruebas</small></div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/js/layout.js"></script>
+<script>
+  // Líneas de arquitectura entre nodos
+  function drawLines() {
+    const box = document.getElementById('archD'), svg = document.getElementById('lines');
+    if (getComputedStyle(svg).display === 'none') return;
+    const R = box.getBoundingClientRect(), c = (n) => { const r = box.querySelector(`[data-n="${n}"]`).getBoundingClientRect(); return { x: r.left - R.left + r.width / 2, t: r.top - R.top, b: r.bottom - R.top, l: r.left - R.left, r: r.right - R.left, y: r.top - R.top + r.height / 2 }; };
+    const a = c('ui'), b = c('api'), s = c('s3'), d = c('db'), q = c('queue'), g = c('gem'), w = c('worker');
+    svg.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
+    svg.innerHTML = [
+      `M${a.r} ${a.y} L${b.l} ${b.y}`, `M${b.r} ${b.y} L${s.l} ${s.y}`, `M${s.r} ${s.y} L${d.l} ${d.y}`,
+      `M${b.x} ${b.b} C ${b.x} ${b.b + 30}, ${q.x} ${q.t - 30}, ${q.x} ${q.t}`,
+      `M${q.x} ${q.b} L${q.x} ${w.t}`, `M${g.x} ${g.b} L${g.x} ${w.t}`,
+      `M${d.x} ${d.b} C ${d.x} ${d.b + 40}, ${g.r - 40} ${g.t - 40}, ${g.r - 40} ${g.t}`,
+    ].map((p) => `<path d="${p}"/>`).join('');
+  }
+  addEventListener('load', drawLines); addEventListener('resize', drawLines);
+  setTimeout(drawLines, 1200);
+
+  // Terminal de pruebas
+  const lines = [
+    ['dim', '$ pnpm vitest run server/ocr'], ['', ''],
+    ['hl', ' RUN  v3.2  /app'], ['', ''],
+    ['ok', ' ✓ multipage.digital.test.ts (3)'], ['dim', '     ✓ usa la capa de texto en las 50 páginas'], ['dim', '     ✓ no llama a Gemini'], ['dim', '     ✓ conserva el orden de páginas'],
+    ['ok', ' ✓ multipage.scanned.test.ts (3)'], ['dim', '     ✓ envía a OCR solo páginas sin texto'], ['dim', '     ✓ informa "Procesando página N de 50"'],
+    ['ok', ' ✓ multipage.partial.test.ts (4)'], ['dim', '     ✓ termina con advertencias si fallan 3'], ['dim', '     ✓ reintenta solo las páginas fallidas'],
+    ['ok', ' ✓ multipage.duplicate.test.ts (2)'], ['dim', '     ✓ mismo SHA-256 no crea otro trabajo'],
+    ['ok', ' ✓ search.normalize.test.ts (5)'], ['', ''],
+    ['hl', ' Test Files  5 passed (5)'], ['hl', '      Tests  17 passed (17)'], ['ok', ' tsc --noEmit  0 errores'],
+  ];
+  const term = document.getElementById('term'); let started = false;
+  new IntersectionObserver(([e], o) => { if (!e.isIntersecting || started) return; started = true; o.disconnect();
+    lines.forEach(([c, t], i) => setTimeout(() => { term.innerHTML += `<span class="${c}">${t}</span>\n`; }, i * 140));
+  }, { threshold: .3 }).observe(term);
+
+  // Subnavegación activa
+  const links = [...document.querySelectorAll('.subnav a')];
+  const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+  links.forEach((l) => so.observe(document.querySelector(l.getAttribute('href'))));
+</script>
+</body>
+</html>

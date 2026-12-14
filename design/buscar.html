@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Búsqueda · archiva.hn</title>
+<meta property="og:title" content="Búsqueda por página · archiva.hn">
+<meta property="og:image" content="assets/og/og-archiva.png">
+<link rel="icon" href="assets/favicon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+<link rel="icon" href="assets/favicon/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/styles.css">
+<style>
+  .s-hero { position: relative; padding: 70px 0 50px; text-align: center; overflow: hidden; }
+  .s-hero .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; }
+  .s-hero .wrap { position: relative; }
+  .s-hero h1 { font-size: clamp(2.6rem, 4.4vw + .4rem, 4.8rem); }
+  .s-box { position: relative; max-width: 980px; margin: 34px auto 0; display: flex; align-items: center; gap: 16px; padding: 14px 14px 14px 30px; border-radius: 999px; background: rgba(255,255,255,.9); box-shadow: var(--sh-3), inset 0 0 0 2px rgba(31,127,192,.2); backdrop-filter: blur(14px); transition: box-shadow .3s; }
+  .s-box:focus-within { box-shadow: var(--sh-3), inset 0 0 0 3px var(--turq), 0 0 0 10px rgba(31,178,198,.12); }
+  .s-box > svg { width: 34px; height: 34px; color: var(--azul); flex-shrink: 0; }
+  .s-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 700 1.45rem var(--f-ui); color: var(--ink); }
+  .s-box input::placeholder { color: var(--ink-3); font-weight: 600; }
+  .examples { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+  .examples button { border: 0; cursor: pointer; }
+  .types { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; margin-top: 40px; }
+  .type { display: flex; flex-direction: column; align-items: center; gap: 10px; border: 0; background: none; font-weight: 800; color: var(--ink-2); font-size: 1rem; }
+  .type .ico { transition: transform .4s var(--ease), filter .4s; filter: saturate(.4) opacity(.7); }
+  .type.on .ico { filter: none; transform: translateY(-4px) scale(1.06); }
+  .type.on { color: var(--ink); }
+
+  .res-wrap { display: grid; grid-template-columns: 1fr 340px; gap: 36px; align-items: start; }
+  @media (max-width: 1050px) { .res-wrap { grid-template-columns: 1fr; } }
+  .res-info { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; font-weight: 700; color: var(--ink-2); flex-wrap: wrap; }
+  .res-info b { font-family: var(--f-display); font-size: 1.6rem; color: var(--ink); }
+  .res-info .norm { margin-left: auto; font-family: var(--f-mono); font-size: .85rem; }
+  .hit { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; margin-bottom: 52px; }
+  .hit .pgpill { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: conic-gradient(var(--turq) calc(var(--p) * 1%), rgba(29,42,61,.08) 0); position: relative; flex-shrink: 0; transition: transform .5s var(--ease); }
+  .hit:hover .pgpill { transform: rotate(-10deg) scale(1.06); }
+  .hit .pgpill::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fffdf8; }
+  .hit .pgpill span { position: relative; font-family: var(--f-display); font-weight: 800; font-size: 1.7rem; line-height: 1; text-align: center; }
+  .hit .pgpill small { display: block; font-family: var(--f-ui); font-size: .64rem; letter-spacing: .1em; color: var(--ink-3); }
+  .hit-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hit-top h3 { margin: 0; font-size: 1.3rem; font-family: var(--f-ui); font-weight: 800; word-break: break-word; }
+  .hit-top .st { margin-left: auto; }
+  .snip { font-size: 1.08rem; color: var(--ink-2); margin: 0 0 16px; line-height: 1.65; }
+  .hit-foot { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .more { font-weight: 700; color: var(--ink-3); font-size: .92rem; }
+  .empty { text-align: center; padding: 60px 20px; }
+  .empty .ico { margin: 0 auto 20px; }
+
+  .tips { position: sticky; top: calc(var(--nav-h) + 20px); display: grid; gap: 24px; }
+  .tip { padding: 30px 26px; }
+  .tip h4 { font-family: var(--f-ui); font-size: 1.15rem; margin: 14px 0 6px; }
+  .tip p { margin: 0; color: var(--ink-2); font-size: .98rem; }
+  .tip code { font-family: var(--f-mono); font-size: .85rem; background: rgba(29,42,61,.06); padding: 2px 7px; border-radius: 6px; }
+  .tip-photo { height: 240px; border-radius: 120px 120px 26px 26px; overflow: hidden; box-shadow: var(--sh-2); }
+  .tip-photo img { width: 100%; height: 100%; object-fit: cover; }
+</style>
+</head>
+<body data-page="buscar">
+
+<section class="s-hero">
+  <span class="orb" style="width:460px;height:460px;background:#bfe6ee;left:-140px;top:-120px"></span>
+  <span class="orb" style="width:400px;height:400px;background:#f6dcae;right:-120px;top:40px"></span>
+  <div class="wrap">
+    <span class="eyebrow reveal"><i></i>Búsqueda en todas las páginas</span>
+    <h1 class="reveal" style="--d:.1s">¿Qué dato está <span class="grad-text">buscando</span>?</h1>
+    <p class="lead reveal" style="--d:.15s;margin-inline:auto">Escriba una palabra, nombre, RTN, identidad, monto o referencia. Le decimos en qué documento y en qué página está.</p>
+    <label class="s-box reveal" style="--d:.2s">
+      <svg><use href="#i-search"/></svg>
+      <span class="sr">Buscar</span>
+      <input id="q" type="search" autocomplete="off" placeholder="Ej.: 08011990123456 o Comercial Los Pinos" value="0801-1990-123456">
+      <button class="btn" id="go"><svg><use href="#i-arrow"/></svg>Buscar</button>
+    </label>
+    <div class="examples reveal" style="--d:.25s">
+      <button class="chip" data-q="08011990123456">RTN sin guiones</button>
+      <button class="chip" data-q="0801 1985 04512">Identidad</button>
+      <button class="chip" data-q="48250">Monto 48250</button>
+      <button class="chip" data-q="FAC-000-001-01-00004512">Factura</button>
+      <button class="chip" data-q="arrendatario">arrendatario</button>
+    </div>
+    <div class="types reveal" style="--d:.3s" id="types">
+      <button class="type on" data-t="all"><span class="ico ico--lg ico--ink"><svg><use href="#i-layers"/></svg></span>Todo</button>
+      <button class="type" data-t="rtn"><span class="ico ico--lg ico--azul"><svg><use href="#i-id"/></svg></span>RTN</button>
+      <button class="type" data-t="dni"><span class="ico ico--lg ico--verde"><svg><use href="#i-lock"/></svg></span>Identidad</button>
+      <button class="type" data-t="monto"><span class="ico ico--lg ico--ambar"><svg><use href="#i-money"/></svg></span>Monto</button>
+      <button class="type" data-t="ref"><span class="ico ico--lg ico--violeta"><svg><use href="#i-hash"/></svg></span>Referencia</button>
+    </div>
+  </div>
+</section>
+
+<section style="padding:30px 0 130px">
+  <div class="wrap res-wrap">
+    <div>
+      <div class="res-info" id="info"></div>
+      <div id="results"></div>
+    </div>
+    <aside class="tips">
+      <div class="tip card blob reveal-r" style="border-radius:40% 60% 50% 50% / 30% 30% 70% 70%;padding:46px 34px"><span class="ico ico--md ico--turq"><svg><use href="#i-filter"/></svg></span><h4>Sin preocuparse por el formato</h4><p><code>0801-1990-123456</code>, <code>0801 1990 123456</code> y <code>08011990123456</code> encuentran lo mismo.</p></div>
+      <div class="tip card leaf reveal-r" style="--d:.1s"><span class="ico ico--md ico--ambar"><svg><use href="#i-eye"/></svg></span><h4>Directo a la página</h4><p>Al abrir un resultado, el visor va a esa página con el dato resaltado.</p></div>
+      <div class="tip-photo reveal-r" style="--d:.2s"><img src="assets/img/facturas-montos.jpg" alt="Facturas, calculadora y laptop sobre un escritorio" loading="lazy"></div>
+    </aside>
+  </div>
+</section>
+
+<script src="assets/js/layout.js"></script>
+<script>
+  const I = archiva.icon;
+  // Índice de ejemplo: una fila por página (document_pages)
+  const IDX = [
+    { doc: 'Expediente_Cobro_2026.pdf', total: 50, page: 38, st: 'ok', src: 'OCR', text: 'FACTURA No. FAC-000-001-01-00004512. Cliente: Comercial Los Pinos S. de R.L., RTN 0801-1990-123456, Col. Palmira, Tegucigalpa. TOTAL L 48,250.00 con ISV incluido.' },
+    { doc: 'Expediente_Cobro_2026.pdf', total: 50, page: 41, st: 'ok', src: 'OCR', text: 'Acuerdo de pago firmado por el representante de Comercial Los Pinos, RTN 08011990123456, saldo pendiente L 12,000.00.' },
+    { doc: 'Contrato_Arrendamiento_Tegus.pdf', total: 43, page: 12, st: 'warn', src: 'Digital', text: 'El arrendatario, con RTN 0801 1990 123456 e identidad 0801-1985-04512, se compromete a pagar la renta mensual de L 18,500.00 dentro de los primeros cinco días.' },
+    { doc: 'Escrituras_Propiedad_2019.pdf', total: 44, page: 7, st: 'warn', src: 'OCR', text: 'Comparece la señora María Elena Castro, mayor de edad, con tarjeta de identidad 0801198504512, vecina de Tegucigalpa, Francisco Morazán.' },
+    { doc: 'Planilla_Noviembre_2026.pdf', total: 32, page: 19, st: 'ok', src: 'Digital', text: 'Total planilla del mes: L 248,250.00. Retenciones IHSS y RAP aplicadas según tabla vigente.' },
+    { doc: 'Facturas_Proveedores_Dic.pdf', total: 37, page: 3, st: 'ok', src: 'Digital', text: 'Proveedor Distribuidora Central, RTN 0501-2001-009876. Factura FAC-000-001-01-00009931 por L 48,250.00 en concepto de repuestos.' },
+  ];
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const digits = (s) => s.replace(/[^0-9a-z]/gi, '').toLowerCase();
+  const kind = (q) => { const d = q.replace(/\D/g, ''); if (/^\d{14}$/.test(d)) return 'rtn'; if (/^\d{13}$/.test(d)) return 'dni'; if (/^[\dLl$ .,]+$/.test(q.trim()) && d.length <= 9) return 'monto'; if (/[a-z]{2,}-?\d/i.test(q)) return 'ref'; return 'texto'; };
+  const label = { rtn: 'RTN', dni: 'Identidad', monto: 'Monto', ref: 'Referencia', texto: 'Texto' };
+  let type = 'all';
+
+  // Quita guiones, espacios y comas, pero recuerda la posición original de cada carácter.
+  function squash(text) { let ns = '', map = []; for (let i = 0; i < text.length; i++) if (/[0-9a-z]/i.test(text[i])) { ns += text[i].toLowerCase(); map.push(i); } return { ns, map }; }
+  const alnum = (c) => !!c && /[0-9a-zÁÉÍÓÚáéíóúñÑ]/i.test(c);
+
+  function find(q) {
+    const k = kind(q), nq = digits(q);
+    return IDX.map((r) => {
+      let hit = null;
+      if (k === 'texto') { const i = norm(r.text).indexOf(norm(q.trim())); if (i >= 0) hit = [i, i + q.trim().length]; }
+      else if (nq) {
+        const { ns, map } = squash(r.text);
+        for (let i = ns.indexOf(nq); i >= 0 && !hit; i = ns.indexOf(nq, i + 1)) {
+          const s0 = map[i], e0 = map[i + nq.length - 1] + 1;
+          if (alnum(r.text[s0 - 1]) || alnum(r.text[e0])) continue; // debe ser el dato completo
+          let e = e0; if (k === 'monto') { const m = r.text.slice(e).match(/^[.,]\d{2}/); if (m) e += m[0].length; }
+          hit = [s0, e];
+        }
+      }
+      return hit ? { ...r, hit, k } : null;
+    }).filter(Boolean);
+  }
+
+  function render() {
+    const q = document.getElementById('q').value.trim();
+    const k = q ? kind(q) : 'texto';
+    let res = q ? find(q) : [];
+    if (type !== 'all') res = res.filter((r) => r.k === type);
+    const docs = new Set(res.map((r) => r.doc)).size;
+    document.getElementById('info').innerHTML = q
+      ? `<span class="ico ico--sm ico--turq">${I('search')}</span><span><b>${res.length}</b> página${res.length === 1 ? '' : 's'} en <b>${docs}</b> documento${docs === 1 ? '' : 's'}</span><span class="chip norm">${label[k]} · normalizado: ${digits(q) || q}</span>`
+      : '';
+    document.getElementById('results').innerHTML = res.length ? res.map((r, i) => {
+      const a = Math.max(0, r.hit[0] - 70), b = Math.min(r.text.length, r.hit[1] + 90);
+      const snip = (a ? '…' : '') + r.text.slice(a, r.hit[0]) + '<mark>' + r.text.slice(r.hit[0], r.hit[1]) + '</mark>' + r.text.slice(r.hit[1], b) + (b < r.text.length ? '…' : '');
+      return `<article class="hit folder reveal is-in" data-tab="PÁGINA ${r.page} DE ${r.total}" style="--d:${i * .06}s">
+        <span class="pgpill" style="--p:${Math.round(r.page / r.total * 100)}"><span>${r.page}<small>DE ${r.total}</small></span></span>
+        <div>
+          <div class="hit-top"><h3>${r.doc}</h3><span class="st ${r.st === 'ok' ? 'st--ok' : 'st--warn'}">${r.st === 'ok' ? 'Completado' : 'Con advertencias'}</span></div>
+          <p class="snip">${snip}</p>
+          <div class="hit-foot"><a class="btn btn--sm" href="documento.html?p=${r.page}">${I('eye')}Abrir en la página ${r.page}</a><span class="chip">${r.src === 'OCR' ? I('spark').replace('<svg>', '<svg width="16" height="16">') + 'OCR' : I('text').replace('<svg>', '<svg width="16" height="16">') + 'Texto digital'}</span><span class="more">Un solo PDF · ${r.total} páginas</span></div>
+        </div></article>`;
+    }).join('') : `<div class="empty card leaf"><span class="ico ico--lg ico--ink">${I('search')}</span><h3>${q ? 'Sin coincidencias' : 'Escriba algo para buscar'}</h3><p class="lead" style="margin-inline:auto">${q ? 'Pruebe con otra forma del dato o quite el filtro de tipo.' : 'Busque en el texto de todas las páginas procesadas.'}</p></div>`;
+  }
+
+  document.getElementById('go').addEventListener('click', (e) => { e.preventDefault(); render(); });
+  document.getElementById('q').addEventListener('input', render);
+  document.querySelectorAll('.examples button').forEach((b) => b.addEventListener('click', () => { document.getElementById('q').value = b.dataset.q; render(); }));
+  document.getElementById('types').addEventListener('click', (e) => { const b = e.target.closest('.type'); if (!b) return; document.querySelectorAll('.type').forEach((x) => x.classList.toggle('on', x === b)); type = b.dataset.t; render(); });
+  render();
+</script>
+</body>
+</html>

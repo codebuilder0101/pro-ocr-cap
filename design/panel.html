@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es-HN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel · archiva.hn</title>
+<meta property="og:title" content="Panel de procesamiento · archiva.hn">
+<meta property="og:image" content="assets/og/og-archiva.png">
+<link rel="icon" href="assets/favicon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon/favicon.ico" sizes="any">
+<link rel="icon" href="assets/favicon/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/styles.css">
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: -10px; }
+  .kpi { display: flex; gap: 20px; align-items: center; background: rgba(255,255,255,.8); box-shadow: var(--sh-2); }
+  .kpi .v { font-family: var(--f-display); font-weight: 800; font-size: 2.6rem; line-height: 1; }
+  .kpi .l { font-weight: 700; color: var(--ink-3); font-size: .95rem; margin-top: 6px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 620px) { .kpis { grid-template-columns: 1fr; } }
+
+  .dash { display: grid; grid-template-columns: 1.55fr 1fr; gap: 30px; margin-top: 50px; align-items: start; }
+  @media (max-width: 1100px) { .dash { grid-template-columns: 1fr; } }
+  .panel { padding: 34px; border-radius: 40px 12px 40px 40px; }
+  .panel-h { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
+  .panel-h h3 { margin: 0; }
+  .panel-h .note { margin-left: auto; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .9rem; color: var(--verde-2); background: #e4f4ec; padding: 8px 14px; border-radius: 999px; }
+  .panel-h .note svg { width: 18px; height: 18px; }
+
+  .job { display: grid; grid-template-columns: auto 1fr; gap: 20px; padding: 22px; border-radius: 28px; background: rgba(255,255,255,.75); border: 1px solid var(--line); margin-bottom: 16px; transition: transform .4s var(--ease), box-shadow .4s; }
+  .job:hover { transform: translateY(-3px); box-shadow: var(--sh-2); }
+  .job-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .job-top h4 { font-family: var(--f-ui); font-size: 1.1rem; margin: 0; }
+  .job-top .st { margin-left: auto; }
+  .job-meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: .9rem; font-weight: 600; color: var(--ink-3); margin-bottom: 12px; }
+  .job-meta b { color: var(--ink-2); }
+  .job-msg { display: flex; justify-content: space-between; font-weight: 800; font-size: .95rem; margin-top: 10px; }
+  .job-msg span:last-child { font-family: var(--f-mono); color: var(--azul-2); }
+  .job .actions { display: flex; gap: 10px; margin-top: 14px; }
+
+  .donut-wrap { display: grid; place-items: center; padding: 10px 0 24px; }
+  .donut { --a: 71; width: 250px; aspect-ratio: 1; border-radius: 50%; position: relative; display: grid; place-items: center;
+    background: conic-gradient(from -90deg, var(--azul) 0 calc(var(--a) * 1%), var(--ambar) 0 calc((var(--a) + 27) * 1%), var(--rojo) 0); box-shadow: var(--sh-2); animation: donutIn 1.6s var(--ease) both; }
+  @keyframes donutIn { from { transform: rotate(-90deg) scale(.7); opacity: 0; } }
+  .donut::before { content: ""; position: absolute; inset: 30px; border-radius: 50%; background: #fffdf8; background-image: var(--tx-paper); box-shadow: inset 0 4px 14px rgba(60,40,10,.12); }
+  .donut div { position: relative; text-align: center; }
+  .donut b { display: block; font-family: var(--f-display); font-size: 3.2rem; line-height: 1; }
+  .donut span { font-weight: 700; color: var(--ink-3); font-size: .9rem; }
+  .split-legend { display: grid; gap: 12px; }
+  .split-legend div { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 18px; background: rgba(255,255,255,.7); font-weight: 700; }
+  .split-legend i { width: 14px; height: 14px; border-radius: 50%; }
+  .split-legend b { margin-left: auto; font-family: var(--f-mono); }
+
+  .docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 26px; }
+  @media (max-width: 1000px) { .docs { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 640px) { .docs { grid-template-columns: 1fr; } }
+  .doc { display: block; transition: transform .45s var(--ease); }
+  .doc:hover { transform: translateY(-8px) rotate(-.6deg); }
+  .doc-h { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+  .doc-h h4 { font-family: var(--f-ui); font-size: 1.06rem; margin: 0; line-height: 1.3; word-break: break-word; }
+  .doc-h small { display: block; color: var(--ink-3); font-weight: 600; font-size: .85rem; }
+  .doc-strip { display: flex; gap: 3px; margin: 14px 0; }
+  .doc-strip i { flex: 1; height: 22px; border-radius: 3px; background: #cfe3f1; }
+  .doc-strip i.o { background: #cdeadb; } .doc-strip i.f { background: var(--rojo); } .doc-strip i.p { background: rgba(29,42,61,.1); }
+  .doc-foot { display: flex; justify-content: space-between; align-items: center; font-size: .88rem; font-weight: 700; color: var(--ink-3); }
+
+  .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 28px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: linear-gradient(var(--turq), var(--ambar)); }
+  .timeline li { position: relative; display: flex; gap: 18px; align-items: flex-start; padding: 10px 0; }
+  .timeline li p { margin: 0; font-size: .98rem; } .timeline li small { color: var(--ink-3); font-weight: 600; }
+</style>
+</head>
+<body data-page="panel">
+
+<section class="page-hero">
+  <span class="orb" style="width:420px;height:420px;background:#bfe6ee;left:-120px;top:-120px"></span>
+  <span class="orb" style="width:360px;height:360px;background:#f6dcae;right:10%;bottom:-160px"></span>
+  <div class="wrap">
+    <div class="reveal-l">
+      <div class="crumbs"><a href="index.html">Inicio</a> › <span>Panel</span></div>
+      <h1>Panel de <span class="grad-text">procesamiento</span></h1>
+      <p class="lead">Lo que está en cola, lo que se está leyendo y lo que ya se puede buscar. Todo corre en segundo plano: puede cerrar esta pantalla cuando quiera.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap"><a class="btn" href="cargar.html"><svg><use href="#i-upload"/></svg>Subir PDF</a><a class="btn btn--ghost" href="buscar.html"><svg><use href="#i-search"/></svg>Buscar</a></div>
+    </div>
+    <div class="page-hero-img reveal-r"><img src="assets/img/reportes.jpg" alt="Reportes impresos con gráficos sobre un escritorio"></div>
+  </div>
+</section>
+
+<section style="padding-bottom:120px">
+  <div class="wrap">
+    <div class="kpis">
+      <div class="kpi ticket reveal" data-tilt="6"><span class="ico ico--lg ico--azul"><svg><use href="#i-pdf"/></svg></span><div><div class="v" data-count="1284">0</div><div class="l">documentos</div></div></div>
+      <div class="kpi ticket reveal" style="--d:.08s" data-tilt="6"><span class="ico ico--lg ico--verde"><svg><use href="#i-pages"/></svg></span><div><div class="v" data-count="38912">0</div><div class="l">páginas indexadas</div></div></div>
+      <div class="kpi ticket reveal" style="--d:.16s" data-tilt="6"><span class="ico ico--lg ico--ambar is-live"><svg><use href="#i-queue"/></svg></span><div><div class="v">3</div><div class="l">trabajos activos</div></div></div>
+      <div class="kpi ticket reveal" style="--d:.24s" data-tilt="6"><span class="ico ico--lg ico--violeta"><svg><use href="#i-hash"/></svg></span><div><div class="v" data-count="146">0</div><div class="l">duplicados evitados</div></div></div>
+    </div>
+
+    <div class="dash">
+      <div class="panel card reveal">
+        <div class="panel-h"><span class="ico ico--md ico--azul is-live"><svg><use href="#i-queue"/></svg></span><h3>Cola de OCR</h3><span class="note"><svg><use href="#i-check"/></svg>Sigue aunque cierre la pantalla</span></div>
+        <div id="jobs"></div>
+      </div>
+
+      <div style="display:grid;gap:30px">
+        <div class="panel card reveal" style="--d:.1s;border-radius:12px 40px 40px 40px">
+          <div class="panel-h"><span class="ico ico--md ico--turq"><svg><use href="#i-layers"/></svg></span><h3>Origen del texto</h3></div>
+          <div class="donut-wrap"><div class="donut"><div><b>71%</b><span>sin pagar OCR</span></div></div></div>
+          <div class="split-legend">
+            <div><i style="background:var(--azul)"></i>Capa de texto digital<b>27,628</b></div>
+            <div><i style="background:var(--ambar)"></i>OCR con Gemini<b>10,506</b></div>
+            <div><i style="background:var(--rojo)"></i>Pendientes de reintento<b>778</b></div>
+          </div>
+        </div>
+        <div class="panel card reveal" style="--d:.2s;border-radius:40px 40px 12px 40px">
+          <div class="panel-h"><span class="ico ico--md ico--ambar"><svg><use href="#i-clock"/></svg></span><h3>Actividad</h3></div>
+          <ul class="timeline">
+            <li><span class="ico ico--sm ico--verde"><svg><use href="#i-check"/></svg></span><p><b>Planilla_Nov.pdf</b> completado<br><small>hace 2 min · 32 páginas</small></p></li>
+            <li><span class="ico ico--sm ico--violeta"><svg><use href="#i-hash"/></svg></span><p><b>Factura_0045.pdf</b> ya existía<br><small>hace 9 min · SHA-256 igual, sin OCR</small></p></li>
+            <li><span class="ico ico--sm ico--ambar"><svg><use href="#i-retry"/></svg></span><p>Reintento de <b>2 páginas</b><br><small>hace 14 min · Escrituras_2019.pdf</small></p></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-head reveal" style="margin:110px 0 40px">
+      <span class="eyebrow"><i></i>Recientes</span>
+      <h2>Documentos</h2>
+    </div>
+    <div class="docs" id="docs"></div>
+  </div>
+</section>
+
+<script src="assets/js/layout.js"></script>
+<script>
+  const I = archiva.icon;
+  const jobs = [
+    { name: 'Expediente_Cobro_2026.pdf', pages: 50, cur: 18, digital: 31, ocr: 19, kb: '18.4 MB', st: 'proc' },
+    { name: 'Escrituras_Propiedad_2019.pdf', pages: 44, cur: 44, digital: 0, ocr: 44, kb: '22.1 MB', st: 'warn', failed: 2 },
+    { name: 'Facturas_Proveedores_Dic.pdf', pages: 37, cur: 0, digital: 37, ocr: 0, kb: '6.2 MB', st: 'pend' },
+  ];
+  const stTxt = { proc: 'Procesando', warn: 'Con advertencias', pend: 'Pendiente', ok: 'Completado', err: 'Error' };
+  const icoFor = { proc: ['scan', 'azul'], warn: ['alert', 'ambar'], pend: ['clock', 'ink'], ok: ['check', 'verde'] };
+  function renderJobs() {
+    document.getElementById('jobs').innerHTML = jobs.map((j) => {
+      const pct = Math.round(j.cur / j.pages * 100);
+      const msg = j.st === 'proc' ? `Procesando página ${j.cur} de ${j.pages}` : j.st === 'warn' ? `${j.pages - j.failed} de ${j.pages} listas · ${j.failed} fallaron` : j.st === 'ok' ? `${j.pages} de ${j.pages} páginas listas` : 'Esperando turno en la cola';
+      return `<div class="job">
+        <span class="ico ico--md ico--${icoFor[j.st][1]} ${j.st === 'proc' ? 'is-live' : ''}">${I(icoFor[j.st][0])}</span>
+        <div>
+          <div class="job-top"><h4>${j.name}</h4><span class="st st--${j.st}">${stTxt[j.st]}</span></div>
+          <div class="job-meta"><span><b>${j.pages}</b> páginas</span><span><b>${j.digital}</b> digitales</span><span><b>${j.ocr}</b> a OCR</span><span>${j.kb}</span></div>
+          <div class="bar ${j.st === 'warn' ? 'bar--warn' : j.st === 'ok' ? 'bar--ok' : ''}"><span style="--p:${pct}%"></span></div>
+          <div class="job-msg"><span>${msg}</span><span>${pct}%</span></div>
+          ${j.st === 'warn' ? `<div class="actions"><a class="btn btn--sm btn--ambar" href="documento.html">${I('retry')}Reintentar ${j.failed} páginas</a><a class="btn btn--sm btn--ghost" href="documento.html">${I('grid')}Ver mapa</a></div>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+  renderJobs();
+  setInterval(() => {
+    const j = jobs[0];
+    if (j.st === 'proc') { j.cur++; if (j.cur >= j.pages) { j.cur = j.pages; j.st = 'ok'; jobs[2].st = 'proc'; jobs[2].cur = 1; } }
+    else if (jobs[2].st === 'proc') { jobs[2].cur += 2; if (jobs[2].cur >= jobs[2].pages) { jobs[2].cur = jobs[2].pages; jobs[2].st = 'ok'; } }
+    renderJobs();
+  }, 1100);
+
+  const docs = [
+    ['Expediente_Cobro_2026.pdf', 50, 'proc', 'Cobranzas', 'azul'],
+    ['Escrituras_Propiedad_2019.pdf', 44, 'warn', 'Legal', 'ambar'],
+    ['Planilla_Noviembre_2026.pdf', 32, 'ok', 'Recursos humanos', 'verde'],
+    ['Contrato_Arrendamiento_Tegus.pdf', 43, 'ok', 'Legal', 'violeta'],
+    ['Facturas_Proveedores_Dic.pdf', 37, 'pend', 'Contabilidad', 'turq'],
+    ['Declaracion_ISV_Oct.pdf', 12, 'ok', 'Impuestos', 'terra'],
+  ];
+  document.getElementById('docs').innerHTML = docs.map(([n, p, st, area, c], k) => {
+    const strip = Array.from({ length: Math.min(p, 40) }, (_, i) => {
+      if (st === 'pend') return '<i class="p"></i>';
+      if (st === 'proc' && i > 14) return '<i class="p"></i>';
+      if (st === 'warn' && (i === 9 || i === 27)) return '<i class="f"></i>';
+      return `<i class="${i % 3 ? 'o' : ''}"></i>`;
+    }).join('');
+    return `<a class="doc folder reveal" style="--d:${k * .06}s" data-tab="${area.toUpperCase()}" href="documento.html">
+      <div class="doc-h"><span class="ico ico--md ico--${c}">${I('pdf')}</span><div><h4>${n}</h4><small>${p} páginas · 1 documento</small></div></div>
+      <div class="doc-strip">${strip}</div>
+      <div class="doc-foot"><span class="st st--${st}">${stTxt[st]}</span><span>Abrir →</span></div></a>`;
+  }).join('');
+  document.querySelectorAll('#docs .reveal').forEach((el) => setTimeout(() => el.classList.add('is-in'), 50));
+</script>
+</body>
+</html>
